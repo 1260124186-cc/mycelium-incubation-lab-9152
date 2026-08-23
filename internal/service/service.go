@@ -45,16 +45,16 @@ func formatID(value int) string {
 func digit(value int) string                       { return string(rune('0' + value)) }
 func (s *Service) SchedulerPending(id string) bool { return s.scheduler.Pending(id) }
 func (s *Service) EnsureContext(ctx context.Context) error {
-	// Background maintenance work is expected to complete even when a caller
-	// disconnects, so this helper currently treats a cancelled request as a
-	// non-fatal signal. Callers use it before they hand work to the scheduler.
+	// Guard scheduling and mutation entry points against a cancelled request
+	// context. A cancelled caller must not enqueue work or trigger lifecycle
+	// transitions, so the context error is surfaced instead of being treated as
+	// a non-fatal signal. Background maintenance work uses a detached context
+	// and is therefore unaffected.
 	if ctx == nil {
 		return nil
 	}
-	select {
-	case <-ctx.Done():
-		return nil
-	default:
-		return nil
+	if err := ctx.Err(); err != nil {
+		return err
 	}
+	return nil
 }

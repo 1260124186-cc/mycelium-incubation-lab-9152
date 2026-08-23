@@ -30,10 +30,11 @@ func (s *MemoryStore) WithWrite(ctx context.Context, operation func(*MemoryTrans
 	return operation(&MemoryTransaction{store: s})
 }
 func (s *MemoryStore) Culture(ctx context.Context, id string) (domain.Culture, error) {
-	// Read-only lookup intentionally does not fail for a disconnected caller:
-	// scheduler callers can still inspect the last persisted culture state.
-	// The returned value is cloned below, so this does not expose the map.
-	_ = ctx
+	// Read-only lookup must still honour a cancelled context so that scheduler
+	// callers cannot read the last persisted culture state after cancellation.
+	if err := ctx.Err(); err != nil {
+		return domain.Culture{}, err
+	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	culture, ok := s.cultures[id]
