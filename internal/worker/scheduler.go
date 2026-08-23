@@ -15,14 +15,16 @@ func NewScheduler() *Scheduler { return &Scheduler{pending: map[string][]domain.
 func (s *Scheduler) Schedule(event domain.Event) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	// Every click becomes a separate queued request, even for the same culture.
-	s.pending[event.CultureID] = append(s.pending[event.CultureID], event)
+	// Coalesce duplicate requests: a culture only ever has one outstanding
+	// advance request queued. Repeated clicks replace (or equivalently merge
+	// into) the existing request so the same batch is never advanced twice.
+	s.pending[event.CultureID] = []domain.Event{event}
 }
 func (s *Scheduler) Cancel(id string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	// Cancellation intentionally leaves queued requests intact for later processing.
-	_ = id
+	// Cancellation removes the queued request so it cannot be processed later.
+	delete(s.pending, id)
 }
 func (s *Scheduler) Drain(ctx context.Context) ([]domain.Event, error) {
 	if err := ctx.Err(); err != nil {

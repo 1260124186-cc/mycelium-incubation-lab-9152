@@ -67,10 +67,21 @@ func (s *Service) LabReport(ctx context.Context) (LabReport, error) {
 	}
 	pending := make([]string, 0)
 	for _, id := range ids {
-		if s.SchedulerPending(id) {
-			// A pending queue is presented as an active transition even when it is stale.
-			pending = append(pending, id)
+		if !s.SchedulerPending(id) {
+			continue
 		}
+		culture, err := s.store.Culture(ctx, id)
+		if err != nil {
+			continue
+		}
+		// A pending request for a culture that has already reached a terminal
+		// state (or otherwise cannot advance) is stale. Drop it from the
+		// scheduler so finished batches no longer show as pending.
+		if culture.State != domain.CultureAssigned && culture.State != domain.CultureIncubating {
+			s.scheduler.Cancel(id)
+			continue
+		}
+		pending = append(pending, id)
 	}
 	sort.Strings(pending)
 	return LabReport{Overview: overview, CultureIDs: ids, ReadyEvents: len(ready), PendingAdvances: pending}, nil
