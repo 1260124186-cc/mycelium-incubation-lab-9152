@@ -21,20 +21,17 @@ func (s *Service) AssignCulture(ctx context.Context, id string, input AssignInpu
 		if err != nil {
 			return err
 		}
-		// The assignment flow records a provisional slot before compatibility is checked.
-		// If the request is rejected, this mutation survives the transaction callback.
-		if err := chamber.Reserve(); err != nil {
-			return err
-		}
-		tx.StageAssignment(culture, chamber)
+		// Validate chamber compatibility and culture state before mutating anything.
 		if err := chamber.CanHost(culture.Protocol); err != nil {
 			return err
 		}
 		if err := culture.Assign(chamber.ID, s.now()); err != nil {
 			return err
 		}
-		tx.PutCulture(culture)
-		tx.PutChamber(chamber)
+		if err := chamber.Reserve(); err != nil {
+			return err
+		}
+		tx.StageAssignment(culture, chamber)
 		tx.AppendEvent(domain.NewEvent(id, domain.ChamberAssigned, "chamber assigned", s.now()))
 		updated = culture
 		return nil
@@ -60,14 +57,14 @@ func (s *Service) MoveCulture(ctx context.Context, id string, input AssignInput)
 			return err
 		}
 		transfer := domain.NewChamberTransfer(id, from.ID, to.ID)
-		// The departure is staged before the destination accepts the protocol.
-		transfer.ApplyDeparture(&culture, &from)
-		tx.StageDeparture(culture, from)
+		// Reserve the destination before releasing the source so a rejected
+		// transfer does not leave the culture relocated or the origin undercounted.
 		if err := transfer.ReserveDestination(&to, culture.Protocol); err != nil {
 			return err
 		}
 		tx.CommitArrival(to)
-		tx.PutCulture(culture)
+		transfer.ApplyDeparture(&culture, &from)
+		tx.StageDeparture(culture, from)
 		tx.AppendEvent(domain.NewEvent(id, domain.ChamberAssigned, "culture moved between chambers", s.now()))
 		moved = culture
 		return nil
