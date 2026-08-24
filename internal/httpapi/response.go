@@ -30,6 +30,8 @@ func writeError(writer http.ResponseWriter, err error) {
 		writeJSON(writer, http.StatusNotFound, response{Status: "not_found", Error: err.Error()})
 	case isHandoffPreparationError(err):
 		writeJSON(writer, http.StatusServiceUnavailable, response{Status: "handoff_pending", Error: err.Error()})
+	case isHandoffBusyError(err):
+		writeJSON(writer, http.StatusServiceUnavailable, response{Status: "handoff_busy", Error: err.Error()})
 	default:
 		writeJSON(writer, http.StatusInternalServerError, response{Status: "error", Error: err.Error()})
 	}
@@ -41,5 +43,10 @@ func writeSuccess(writer http.ResponseWriter, status string, data any) {
 
 func isHandoffPreparationError(err error) bool {
 	var target domain.HandoffPreparationError
+	return errors.As(err, &target)
+}
+
+func isHandoffBusyError(err error) bool {
+	var target domain.HandoffBusyError
 	return errors.As(err, &target)
 }

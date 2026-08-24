@@ -14,10 +14,10 @@ func (s *Service) ReleaseSummary(ctx context.Context, id string) (domain.Release
 	if err != nil {
 		return domain.ReleaseSummary{}, err
 	}
+	defer release()
 	if !culture.HandoffPrepared() {
 		return domain.ReleaseSummary{}, domain.HandoffPreparationError{CultureID: id}
 	}
-	defer release()
 	return domain.BuildReleaseSummary(culture, s.now()), nil
 }
 func (s *Service) CultureEvents(ctx context.Context, id string) ([]domain.Event, error) {
