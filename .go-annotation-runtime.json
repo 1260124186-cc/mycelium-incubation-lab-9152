@@ -1,0 +1,38 @@
+{
+  "shape": "backend",
+  "service": {
+    "command": "go run ./cmd/incubation-server",
+    "startup_timeout_seconds": 20,
+    "health": {
+      "url": "http://127.0.0.1:18163/health",
+      "contains": "ready"
+    },
+    "api": {
+      "url": "http://127.0.0.1:18163/cultures/demo-culture/release",
+      "contains": "eligible"
+    }
+  },
+  "workflow_checks": [
+    {
+      "workflow_id": "register-culture",
+      "url": "http://127.0.0.1:18163/cultures",
+      "method": "POST",
+      "body": "{\"species\":\"oyster\",\"protocol\":\"standard\"}",
+      "contains": "registered"
+    },
+    {
+      "workflow_id": "assign-and-observe",
+      "url": "http://127.0.0.1:18163/cultures/demo-culture/observations",
+      "method": "POST",
+      "body": "{\"cycle\":1,\"coverage\":82,\"moisture\":\"balanced\",\"note\":\"surface settled\"}",
+      "contains": "observation_recorded"
+    },
+    {
+      "workflow_id": "advance-and-release",
+      "url": "http://127.0.0.1:18163/cultures/demo-culture/advance",
+      "method": "POST",
+      "body": "{}",
+      "contains": "cycle_advanced"
+    }
+  ]
+}
