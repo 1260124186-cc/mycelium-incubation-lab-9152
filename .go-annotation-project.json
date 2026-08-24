@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "name": "mycelium-incubation-lab",
+  "summary": "面向实验室菌丝培养舱的批次协调与观测服务",
+  "user_roles": [
+    "培养技术员",
+    "舱室管理员",
+    "实验负责人"
+  ],
+  "entities": [
+    "Culture",
+    "Chamber",
+    "Observation",
+    "Protocol",
+    "ReleaseSummary"
+  ],
+  "workflows": [
+    {
+      "id": "register-culture",
+      "name": "登记培养批次",
+      "actor": "培养技术员",
+      "entry": "POST /cultures",
+      "steps": [
+        "提交菌种和方案",
+        "校验后创建待分配批次并记录事件"
+      ],
+      "success": "返回 registered 批次",
+      "failure": "缺少菌种或未知方案时拒绝",
+      "verification": "POST /cultures 返回 registered"
+    },
+    {
+      "id": "assign-and-observe",
+      "name": "分配培养舱并记录观测",
+      "actor": "舱室管理员和培养技术员",
+      "entry": "POST /cultures/{id}/assign 与 POST /cultures/{id}/observations",
+      "steps": [
+        "校验培养舱容量和范围",
+        "写入观测并更新稳定性证据"
+      ],
+      "success": "返回 observation_recorded",
+      "failure": "维护舱、超容量或重复周期观测时拒绝",
+      "verification": "向演示批次提交观测"
+    },
+    {
+      "id": "advance-and-release",
+      "name": "推进周期并生成交接摘要",
+      "actor": "实验负责人",
+      "entry": "POST /cultures/{id}/advance 与 GET /cultures/{id}/release",
+      "steps": [
+        "确认当前周期已有观测",
+        "推进周期并检查交接规则"
+      ],
+      "success": "返回 cycle_advanced 或 ready",
+      "failure": "未分配或缺少观测时拒绝",
+      "verification": "推进演示批次并查询摘要"
+    }
+  ],
+  "module_plan": [
+    {
+      "package": "internal/domain",
+      "workflow_ids": [
+        "register-culture",
+        "assign-and-observe",
+        "advance-and-release"
+      ]
+    },
+    {
+      "package": "internal/store",
+      "workflow_ids": [
+        "register-culture",
+        "assign-and-observe",
+        "advance-and-release"
+      ]
+    },
+    {
+      "package": "internal/service",
+      "workflow_ids": [
+        "register-culture",
+        "assign-and-observe",
+        "advance-and-release"
+      ]
+    },
+    {
+      "package": "internal/httpapi",
+      "workflow_ids": [
+        "register-culture",
+        "assign-and-observe",
+        "advance-and-release"
+      ]
+    },
+    {
+      "package": "internal/worker",
+      "workflow_ids": [
+        "assign-and-observe",
+        "advance-and-release"
+      ]
+    }
+  ],
+  "interfaces": [
+    {
+      "name": "register culture API",
+      "workflow_ids": [
+        "register-culture"
+      ]
+    },
+    {
+      "name": "assign and observe API",
+      "workflow_ids": [
+        "assign-and-observe"
+      ]
+    },
+    {
+      "name": "advance and release API",
+      "workflow_ids": [
+        "advance-and-release"
+      ]
+    }
+  ]
+}
