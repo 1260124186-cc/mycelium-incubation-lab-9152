@@ -25,10 +25,14 @@ func (s *Service) RecordObservation(ctx context.Context, id string, input Observ
 			return err
 		}
 		culture.StableStreak = s.collector.StableStreak(culture.Observations, culture.Protocol.MinimumCoverage)
-		tx.PutCulture(culture)
+		// Persist the audit evidence first. If the audit journal rejects the
+		// observation, the culture lifecycle (observation, cycle occupancy, and
+		// stable streak) must remain untouched so the same cycle can be recorded
+		// again without leaving phantom evidence behind.
 		if err := tx.AppendEvent(domain.NewEvent(id, domain.ObservationRecorded, observation.Summary()+"; "+observation.Note, s.now())); err != nil {
 			return err
 		}
+		tx.PutCulture(culture)
 		updated = culture
 		return nil
 	})
