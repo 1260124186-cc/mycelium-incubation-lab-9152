@@ -38,6 +38,7 @@ func (s *Service) RecordEnvironment(ctx context.Context, id string, input Enviro
 	if err := s.store.PutEnvironmentReading(ctx, reading); err != nil {
 		return domain.EnvironmentAssessment{}, err
 	}
+	s.reportCache.Invalidate(id)
 	assessment := domain.AssessEnvironment(reading, domain.DefaultEnvironmentPolicy(culture.Protocol))
 	return assessment, nil
 }
@@ -53,8 +54,11 @@ func (s *Service) EnvironmentReport(ctx context.Context, id string) (Environment
 	}
 	pending := s.reportCache.Pending(id)
 	policy := domain.DefaultEnvironmentPolicy(culture.Protocol)
-	if pending {
+	if pending && len(readings) == 0 {
 		return EnvironmentReport{}, domain.EnvironmentEvidencePendingError{CultureID: id}
+	}
+	if pending {
+		s.reportCache.Invalidate(id)
 	}
 	if len(readings) == 0 {
 		s.reportCache.MarkPending(id)
