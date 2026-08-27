@@ -19,10 +19,12 @@ func (s *Scheduler) Schedule(event domain.Event) {
 }
 func (s *Scheduler) Cancel(id string) { s.mu.Lock(); defer s.mu.Unlock(); delete(s.pending, id) }
 func (s *Scheduler) Drain(ctx context.Context) ([]domain.Event, error) {
-	// A flush owns the queue once it starts, so collect every pending item even
-	// if the request context was cancelled while the worker was being woken.
-	// Execution is delegated to the service after the lock is released.
-	_ = ctx
+	// A flush must not consume the queue when the maintenance worker has been
+	// cancelled. Returning the context error before taking the lock leaves the
+	// pending entries intact so a subsequent flush can still deliver them.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	events := make([]domain.Event, 0, len(s.pending))

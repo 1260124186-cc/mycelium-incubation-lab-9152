@@ -7,6 +7,9 @@ import (
 )
 
 func (s *Service) AdvanceCycle(ctx context.Context, id string) (domain.Culture, error) {
+	if err := s.EnsureContext(ctx); err != nil {
+		return domain.Culture{}, err
+	}
 	s.scheduler.Cancel(id)
 	// Keep an accepted cycle transition independent from the HTTP connection
 	// that originally requested it. The transaction only uses persisted state.
